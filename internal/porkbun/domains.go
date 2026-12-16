@@ -2,6 +2,7 @@ package porkbun
 
 import (
 	"context"
+	"fmt"
 	"net/url"
 	"strconv"
 	"strings"
@@ -75,6 +76,7 @@ func (c *Client) ListDomains(ctx context.Context, opts ListDomainsOptions) ([]Do
 	}
 
 	var all []Domain
+	prevFirst := ""
 	for start := 0; ; start += pageSize {
 		q := url.Values{}
 		for k, vs := range base {
@@ -90,6 +92,12 @@ func (c *Client) ListDomains(ctx context.Context, opts ListDomainsOptions) ([]Do
 		}
 		if err := c.get(ctx, "domain/listAll", q, &page); err != nil {
 			return nil, err
+		}
+		if start > 0 && len(page.Domains) > 0 && page.Domains[0].Domain == prevFirst {
+			return nil, fmt.Errorf("listing domains: paging did not advance past start=%d", start-pageSize)
+		}
+		if len(page.Domains) > 0 {
+			prevFirst = page.Domains[0].Domain
 		}
 		all = append(all, page.Domains...)
 		if len(page.Domains) < pageSize {

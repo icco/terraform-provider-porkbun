@@ -61,7 +61,7 @@ func TestErrorOnHTTP400(t *testing.T) {
 		t.Fatal("expected an error")
 	}
 	var apiErr *Error
-	if !as(err, &apiErr) {
+	if !errors.As(err, &apiErr) {
 		t.Fatalf("error is %T, want *Error", err)
 	}
 	if apiErr.HTTPStatus != http.StatusBadRequest {
@@ -80,9 +80,6 @@ func TestErrorOnHTTP400(t *testing.T) {
 	// plan proposing to create everything.
 	if IsNotFound(err) {
 		t.Error("INVALID_DOMAIN is ambiguous and must not read as not-found")
-	}
-	if apiErr.Retryable() {
-		t.Error("fix_request is not retryable")
 	}
 }
 
@@ -113,7 +110,7 @@ func TestNonJSONServerError(t *testing.T) {
 		t.Fatal("expected an error")
 	}
 	var apiErr *Error
-	if !as(err, &apiErr) || apiErr.HTTPStatus != http.StatusBadGateway {
+	if !errors.As(err, &apiErr) || apiErr.HTTPStatus != http.StatusBadGateway {
 		t.Errorf("err = %v, want an *Error carrying http 502", err)
 	}
 }

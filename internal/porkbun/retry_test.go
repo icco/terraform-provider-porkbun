@@ -81,7 +81,7 @@ func TestGivesUpAfterFiveTries(t *testing.T) {
 		t.Errorf("attempts = %d, want 5 (1 + DefaultMaxRetries)", got)
 	}
 	var apiErr *Error
-	if !as(err, &apiErr) || apiErr.HTTPStatus != http.StatusInternalServerError || apiErr.Code != "INTERNAL" {
+	if !errors.As(err, &apiErr) || apiErr.HTTPStatus != http.StatusInternalServerError || apiErr.Code != "INTERNAL" {
 		t.Errorf("err = %v, want the last 500 response's body as an *Error", err)
 	}
 }

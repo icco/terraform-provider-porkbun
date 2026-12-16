@@ -13,6 +13,7 @@ import (
 	"crypto/rand"
 	"encoding/hex"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
@@ -35,6 +36,10 @@ const MockBaseURL = DefaultBaseURL + "/mock"
 // DefaultMaxRetries is four retries, so a failing call is tried five times.
 const DefaultMaxRetries = 4
 
+// DefaultTimeout bounds one attempt, from connecting to reading the last byte
+// of the body.
+const DefaultTimeout = 60 * time.Second
+
 // Config configures a Client.
 type Config struct {
 	APIKey    string
@@ -43,7 +48,10 @@ type Config struct {
 	// MaxRetries is the number of retries after the first attempt. Zero
 	// disables retries; a negative value selects DefaultMaxRetries.
 	MaxRetries int
-	UserAgent  string
+	// Timeout bounds each attempt. Zero selects DefaultTimeout. It is not
+	// applied to a caller-supplied HTTPClient.
+	Timeout   time.Duration
+	UserAgent string
 	// HTTPClient, when set, replaces the underlying transport. Used by tests.
 	HTTPClient *http.Client
 }
@@ -94,6 +102,11 @@ func New(cfg Config) (*Client, error) {
 	rc.ErrorHandler = retryablehttp.PassthroughErrorHandler
 	if cfg.HTTPClient != nil {
 		rc.HTTPClient = cfg.HTTPClient
+	} else {
+		rc.HTTPClient.Timeout = cfg.Timeout
+		if rc.HTTPClient.Timeout <= 0 {
+			rc.HTTPClient.Timeout = DefaultTimeout
+		}
 	}
 
 	ua := cfg.UserAgent
@@ -192,16 +205,11 @@ func (e *Error) Error() string {
 	return b.String()
 }
 
-// Retryable reports whether Porkbun said the call is worth retrying.
-func (e *Error) Retryable() bool {
-	return e.NextAction != nil && (e.NextAction.Type == "retry" || e.NextAction.Type == "wait_and_retry")
-}
-
 // ErrorCode returns the Porkbun error code of err, or "" if err is not an
 // *Error.
 func ErrorCode(err error) string {
 	var apiErr *Error
-	if as(err, &apiErr) {
+	if errors.As(err, &apiErr) {
 		return apiErr.Code
 	}
 	return ""
@@ -215,22 +223,6 @@ func IsNotFound(err error) bool {
 	switch ErrorCode(err) {
 	case "DOMAIN_NOT_FOUND", "RECORD_NOT_FOUND", "INVALID_RECORD_ID":
 		return true
-	}
-	return false
-}
-
-// as is errors.As specialised to *Error.
-func as(err error, target **Error) bool {
-	for err != nil {
-		if e, ok := err.(*Error); ok { //nolint:errorlint // unwrap loop below
-			*target = e
-			return true
-		}
-		u, ok := err.(interface{ Unwrap() error })
-		if !ok {
-			return false
-		}
-		err = u.Unwrap()
 	}
 	return false
 }
