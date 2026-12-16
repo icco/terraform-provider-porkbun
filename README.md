@@ -32,7 +32,7 @@ Nameservers are a set, compared ignoring case, trailing dots and ordering, so an
 
 Domains already delegated by hand are adopted with `terraform import` or an `import` block rather than reapplied; see [Import](./docs/resources/domain_nameservers.md#import).
 
-Full reference: [`docs/`](./docs). Which Porkbun API paths are covered, planned or out of scope is in [`docs/api-coverage.md`](./docs/api-coverage.md).
+Full reference: [`docs/`](./docs). Which Porkbun API paths are shipped, planned, untriaged or out of scope is in [`docs/api-coverage.md`](./docs/api-coverage.md).
 
 ## Resources and data sources
 
