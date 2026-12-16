@@ -15,7 +15,7 @@ on:
 permissions:
   contents: write
 concurrency:
-  group: release
+  group: release-${{ github.ref }}
   cancel-in-progress: false
 jobs:
   goreleaser:
@@ -49,25 +49,27 @@ jobs:
             push) publish=true ;;
             workflow_dispatch) if [ "$DRY_RUN" = "false" ]; then publish=true; fi ;;
             schedule)
-              if [ "$CHANGED" = "true" ]; then
+              if [ "$IS_TAGGED" != "true" ]; then
                 publish=true
               else
-                # A tag at HEAD with no release is a publish that failed before it reached GitHub.
-                tag="$(git describe --tags --exact-match --match 'v*' HEAD 2>/dev/null || true)"
-                released="$(gh release list --repo "$GITHUB_REPOSITORY" --limit 100 --json tagName --jq '.[].tagName')"
-                if [ -n "$tag" ] && ! printf '%s\n' "$released" | grep -qxF "$tag"; then
-                  publish=true
+                # A tag at HEAD with no published release is a publish that failed before it reached GitHub.
+                tag="$(git describe --tags --exact-match --match 'v*' HEAD)"
+                if ! out="$(gh api "repos/$GITHUB_REPOSITORY/releases/tags/$tag" --jq .tag_name 2>&1)"; then
+                  case "$out" in
+                    *"HTTP 404"*) publish=true ;;
+                    *) echo "$out" >&2; exit 1 ;;
+                  esac
                 fi
               fi
               ;;
           esac
           echo "publish=$publish" >> "$GITHUB_OUTPUT"
         env:
-          CHANGED: ${{ steps.versioning.outputs.changed }}
+          IS_TAGGED: ${{ steps.versioning.outputs.is_tagged }}
           DRY_RUN: ${{ inputs.dry_run }}
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
       - name: Create and push tag
-        if: steps.plan.outputs.publish == 'true' && (github.event_name == 'workflow_dispatch' || steps.versioning.outputs.changed == 'true')
+        if: steps.plan.outputs.publish == 'true' && github.event_name != 'push' && steps.versioning.outputs.is_tagged != 'true'
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
