@@ -2,6 +2,7 @@ package porkbun
 
 import (
 	"context"
+	"errors"
 	"net/http"
 	"strings"
 	"sync"
@@ -67,7 +68,7 @@ func skipIfUnavailable(t *testing.T, err error) {
 		return
 	}
 	var apiErr *Error
-	if as(err, &apiErr) {
+	if errors.As(err, &apiErr) {
 		switch apiErr.HTTPStatus {
 		case http.StatusTooManyRequests, http.StatusBadGateway,
 			http.StatusServiceUnavailable, http.StatusGatewayTimeout:
@@ -117,7 +118,7 @@ func TestMockErrorShape(t *testing.T) {
 		t.Fatal("?status=error must produce an error")
 	}
 	var apiErr *Error
-	if !as(err, &apiErr) {
+	if !errors.As(err, &apiErr) {
 		t.Skipf("porkbun mock API failed at the transport level, skipping: %v", err)
 	}
 	if apiErr.HTTPStatus >= 500 || apiErr.HTTPStatus == http.StatusTooManyRequests {

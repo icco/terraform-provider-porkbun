@@ -73,7 +73,7 @@ func apiErrorDiagnostic(summary string, err error) diag.Diagnostic {
 			"see with the `porkbun_domains` data source (/domain/listAll)."
 	case "RATE_LIMIT_EXCEEDED":
 		detail += "\n\nPorkbun rate-limited the request and the provider's retry budget was exhausted. Wait the " +
-			"seconds given in the Retry-After header, then apply again; -parallelism=1 helps on a wide rollout."
+			"seconds given in the Retry-After header, then apply again."
 	}
 	return diag.NewErrorDiagnostic(summary, detail)
 }

@@ -3,6 +3,7 @@ package porkbun
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"strconv"
 	"strings"
 )
@@ -73,7 +74,7 @@ func (c *Client) CreateRecord(ctx context.Context, domain string, in RecordInput
 // returns "" when the error is anything else.
 func ExistingRecordID(err error) string {
 	var apiErr *Error
-	if !as(err, &apiErr) || apiErr.Code != "DUPLICATE_RECORD" || len(apiErr.Raw) == 0 {
+	if !errors.As(err, &apiErr) || apiErr.Code != "DUPLICATE_RECORD" || len(apiErr.Raw) == 0 {
 		return ""
 	}
 	var dup struct {

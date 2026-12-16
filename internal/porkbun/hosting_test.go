@@ -3,6 +3,7 @@ package porkbun
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -123,7 +124,7 @@ func TestMockHostingPlans(t *testing.T) {
 	skipIfUnavailable(t, err)
 	if err != nil {
 		var apiErr *Error
-		if !as(err, &apiErr) || strings.EqualFold(apiErr.Status, "SUCCESS") {
+		if !errors.As(err, &apiErr) || strings.EqualFold(apiErr.Status, "SUCCESS") {
 			t.Errorf("ListHostingPlans against the mock: %v", err)
 		}
 	}

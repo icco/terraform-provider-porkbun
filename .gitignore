@@ -1,35 +1,17 @@
 *.dll
 *.exe
-.DS_Store
-example.tf
-terraform.tfplan
-terraform.tfstate
-bin/
-dist/
-modules-dev/
-/pkg/
-website/.vagrant
-website/.bundle
-website/build
-website/node_modules
-.vagrant/
-*.backup
-./*.tfstate
-.terraform/
+*.test
 *.log
 *.bak
+*.backup
 *~
 .*.swp
+.DS_Store
 .idea
 *.iml
-*.test
-*.iml
-
-website/vendor
-
-# Test exclusions
-!command/test-fixtures/**/*.tfstate
-!command/test-fixtures/**/.terraform/
-
-# Keep windows files with windows line endings
-*.winfile eol=crlf
+bin/
+dist/
+.terraform/
+*.tfstate
+terraform.tfplan
+example.tf
