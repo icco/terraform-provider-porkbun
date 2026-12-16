@@ -75,10 +75,10 @@ func (canonicalRecordName) ValidateString(_ context.Context, req validator.Strin
 	}
 	in := req.ConfigValue.ValueString()
 
-	var problem, fix string
+	var problem string
 	switch {
 	case in == "@":
-		problem, fix = "uses @ for the zone apex", ""
+		problem = "uses @ for the zone apex"
 	case strings.TrimSpace(in) != in:
 		problem = "has leading or trailing whitespace"
 	case strings.HasSuffix(in, "."):
@@ -88,8 +88,9 @@ func (canonicalRecordName) ValidateString(_ context.Context, req validator.Strin
 	default:
 		return
 	}
-	if in != "@" {
-		fix = strings.ToLower(strings.TrimSuffix(strings.TrimSpace(in), "."))
+	fix := strings.ToLower(strings.TrimSuffix(strings.TrimSpace(in), "."))
+	if fix == "@" {
+		fix = ""
 	}
 
 	resp.Diagnostics.AddAttributeError(
