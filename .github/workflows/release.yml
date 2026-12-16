@@ -1,7 +1,7 @@
 name: Release
 on:
   schedule:
-    # Daily. Nothing is released on a day with no releasable commits.
+    # Daily. A day with no releasable commits still rehearses the build and signing.
     - cron: 17 13 * * *
   push:
     tags:
@@ -14,6 +14,9 @@ on:
         default: true
 permissions:
   contents: write
+concurrency:
+  group: release
+  cancel-in-progress: false
 jobs:
   goreleaser:
     runs-on: ubuntu-latest
@@ -22,7 +25,7 @@ jobs:
         with:
           # Let goreleaser and the version calculation see older tags.
           fetch-depth: 0
-      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version-file: go.mod
           cache: true
@@ -30,7 +33,7 @@ jobs:
         # Skipped when a tag was pushed by hand, which already names one.
         if: github.event_name != 'push'
         id: versioning
-        uses: PaulHatch/semantic-version@502226b17e3e242e4befd0a45690fcbb27dd1373 # v6.0.3
+        uses: PaulHatch/semantic-version@5ae1354e589c5a67345fb2c6e65b025ff676d7c7 # v6.0.7
         with:
           tag_prefix: v
           # Patterns must be wrapped in / / to be treated as regexes. A bare string is
@@ -38,8 +41,33 @@ jobs:
           major_pattern: /^[a-z]+(\(.+\))?!:/
           minor_pattern: /feat(\(.+\))?:/
           version_format: ${major}.${minor}.${patch}
+      - name: Decide whether to publish
+        id: plan
+        run: |
+          publish=false
+          case "$GITHUB_EVENT_NAME" in
+            push) publish=true ;;
+            workflow_dispatch) if [ "$DRY_RUN" = "false" ]; then publish=true; fi ;;
+            schedule)
+              if [ "$CHANGED" = "true" ]; then
+                publish=true
+              else
+                # A tag at HEAD with no release is a publish that failed before it reached GitHub.
+                tag="$(git describe --tags --exact-match --match 'v*' HEAD 2>/dev/null || true)"
+                released="$(gh release list --repo "$GITHUB_REPOSITORY" --limit 100 --json tagName --jq '.[].tagName')"
+                if [ -n "$tag" ] && ! printf '%s\n' "$released" | grep -qxF "$tag"; then
+                  publish=true
+                fi
+              fi
+              ;;
+          esac
+          echo "publish=$publish" >> "$GITHUB_OUTPUT"
+        env:
+          CHANGED: ${{ steps.versioning.outputs.changed }}
+          DRY_RUN: ${{ inputs.dry_run }}
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
       - name: Create and push tag
-        if: (github.event_name == 'schedule' && steps.versioning.outputs.changed == 'true') || (github.event_name == 'workflow_dispatch' && !inputs.dry_run)
+        if: steps.plan.outputs.publish == 'true' && (github.event_name == 'workflow_dispatch' || steps.versioning.outputs.changed == 'true')
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
@@ -51,23 +79,18 @@ jobs:
         env:
           VERSION_TAG: ${{ steps.versioning.outputs.version_tag }}
       - name: Import GPG key
-        if: github.event_name != 'schedule' || steps.versioning.outputs.changed == 'true'
-        uses: crazy-max/ghaction-import-gpg@2dc316deee8e90f13e1a351ab510b4d5bc0c82cd # v7.0.0
+        uses: crazy-max/ghaction-import-gpg@a5df6135843fedd691afbe38f541d68ee155b7fb # v7.1.0
         id: import_gpg
         with:
           gpg_private_key: ${{ secrets.GPG_PRIVATE_KEY }}
           passphrase: ${{ secrets.PASSPHRASE }}
       - name: Run GoReleaser
-        if: github.event_name != 'schedule' || steps.versioning.outputs.changed == 'true'
-        uses: goreleaser/goreleaser-action@a4f02ab5355a589de60d917a659ce617ed19b3de
+        uses: goreleaser/goreleaser-action@a4f02ab5355a589de60d917a659ce617ed19b3de # v7.3.0
         with:
           # Pinned deliberately. `latest` means a GoReleaser release landing
           # between the rehearsal and the tag silently changes behaviour.
-          version: v2.19.0
-          args: |-
-            ${{ (github.event_name == 'workflow_dispatch' && inputs.dry_run)
-                && 'release --snapshot --clean --skip=publish'
-                || 'release --clean' }}
+          version: v2.20.6
+          args: ${{ steps.plan.outputs.publish == 'true' && 'release --clean' || 'release --snapshot --clean --skip=publish' }}
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           GPG_FINGERPRINT: ${{ steps.import_gpg.outputs.fingerprint }}
