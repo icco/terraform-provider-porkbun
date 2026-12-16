@@ -49,11 +49,11 @@ resource "porkbun_dns_record" "mail" {
 
 - `content` (String) The record value, e.g. `1.2.3.4` for an `A` record.
 - `domain` (String) The domain the record belongs to, e.g. `example.com`. Lowercase, with no trailing dot. Changing it replaces the record.
-- `type` (String) The DNS record type: one of `A`, `AAAA`, `MX`, `CNAME`, `ALIAS`, `TXT`, `NS`, `SRV`, `TLSA`, `CAA`, `SSHFP`, `HTTPS`, `SVCB`. Changing it replaces the record.
+- `type` (String) The DNS record type: one of `A`, `AAAA`, `MX`, `CNAME`, `ALIAS`, `TXT`, `NS`, `SRV`, `TLSA`, `CAA`, `SSHFP`, `HTTPS`, `SVCB`, `DS`, `SMIMEA`, `OPENPGPKEY`. Changing it replaces the record.
 
 ### Optional
 
-- `name` (String) The subdomain, without the domain itself: `www`, `*` for a wildcard, or the empty string for the zone apex. Defaults to the apex. Changing it replaces the record.
+- `name` (String) The subdomain, without the domain itself: `www`, `*` for a wildcard, or the empty string for the zone apex. Lowercase, with no trailing dot. Defaults to the apex. Changing it replaces the record.
 - `notes` (String) Free-text notes stored with the record at Porkbun. Not served in DNS.
 - `prio` (Number) Priority, used by `MX` and `SRV` records. Defaults to 0.
 - `ttl` (Number) Time to live, in seconds. Porkbun's minimum is 600, which is also the default.

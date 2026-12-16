@@ -53,3 +53,51 @@ func (canonicalDomain) ValidateString(_ context.Context, req validator.StringReq
 			"manage the same delegation.",
 	)
 }
+
+var _ validator.String = canonicalRecordName{}
+
+// canonicalRecordName requires the spelling Read hands back: lowercase, no
+// trailing dot, and "" rather than "@" for the apex. Any other spelling
+// differs from the refreshed state and plans a replacement on every run.
+type canonicalRecordName struct{}
+
+func (canonicalRecordName) Description(_ context.Context) string {
+	return "must be a lowercase subdomain with no surrounding whitespace and no trailing dot, or empty for the apex"
+}
+
+func (v canonicalRecordName) MarkdownDescription(ctx context.Context) string {
+	return v.Description(ctx)
+}
+
+func (canonicalRecordName) ValidateString(_ context.Context, req validator.StringRequest, resp *validator.StringResponse) {
+	if req.ConfigValue.IsNull() || req.ConfigValue.IsUnknown() {
+		return
+	}
+	in := req.ConfigValue.ValueString()
+
+	var problem string
+	switch {
+	case in == "@":
+		problem = "uses @ for the zone apex"
+	case strings.TrimSpace(in) != in:
+		problem = "has leading or trailing whitespace"
+	case strings.HasSuffix(in, "."):
+		problem = "has a trailing dot"
+	case strings.ToLower(in) != in:
+		problem = "is not lowercase"
+	default:
+		return
+	}
+	fix := strings.ToLower(strings.TrimSuffix(strings.TrimSpace(in), "."))
+	if fix == "@" {
+		fix = ""
+	}
+
+	resp.Diagnostics.AddAttributeError(
+		req.Path,
+		"Record name is not in canonical form",
+		"The name \""+in+"\" "+problem+". Write it as \""+fix+"\".\n\n"+
+			"Porkbun returns record names lowercase and relative to the domain, and Terraform compares this "+
+			"attribute literally: any other spelling would plan a replacement on every run.",
+	)
+}

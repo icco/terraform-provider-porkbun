@@ -83,15 +83,17 @@ func (r *dnsRecordResource) Schema(_ context.Context, _ resource.SchemaRequest, 
 			},
 			"name": schema.StringAttribute{
 				MarkdownDescription: "The subdomain, without the domain itself: `www`, `*` for a wildcard, or the " +
-					"empty string for the zone apex. Defaults to the apex. Changing it replaces the record.",
+					"empty string for the zone apex. Lowercase, with no trailing dot. Defaults to the apex. Changing it " +
+					"replaces the record.",
 				Optional:      true,
 				Computed:      true,
 				Default:       stringdefault.StaticString(""),
-				PlanModifiers: []planmodifier.String{stringplanmodifier.RequiresReplaceIfConfigured()},
+				Validators:    []validator.String{canonicalRecordName{}},
+				PlanModifiers: []planmodifier.String{stringplanmodifier.RequiresReplace()},
 			},
 			"type": schema.StringAttribute{
 				MarkdownDescription: "The DNS record type: one of `A`, `AAAA`, `MX`, `CNAME`, `ALIAS`, `TXT`, `NS`, " +
-					"`SRV`, `TLSA`, `CAA`, `SSHFP`, `HTTPS`, `SVCB`. Changing it replaces the record.",
+					"`SRV`, `TLSA`, `CAA`, `SSHFP`, `HTTPS`, `SVCB`, `DS`, `SMIMEA`, `OPENPGPKEY`. Changing it replaces the record.",
 				Required:      true,
 				Validators:    []validator.String{stringvalidator.OneOf(porkbun.RecordTypes...)},
 				PlanModifiers: []planmodifier.String{stringplanmodifier.RequiresReplace()},
