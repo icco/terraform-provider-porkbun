@@ -160,6 +160,36 @@ resource "porkbun_dns_record" "bad" {
 }`,
 			expect: regexp.MustCompile(`at least 600`),
 		},
+		"uppercase name": {
+			config: providerConfig(url) + `
+resource "porkbun_dns_record" "bad" {
+  domain  = "trout.quest"
+  name    = "WWW"
+  type    = "A"
+  content = "1.2.3.4"
+}`,
+			expect: regexp.MustCompile(`Record name is not in canonical form`),
+		},
+		"at sign for the apex": {
+			config: providerConfig(url) + `
+resource "porkbun_dns_record" "bad" {
+  domain  = "trout.quest"
+  name    = "@"
+  type    = "A"
+  content = "1.2.3.4"
+}`,
+			expect: regexp.MustCompile(`Record name is not in canonical form`),
+		},
+		"name with a trailing dot": {
+			config: providerConfig(url) + `
+resource "porkbun_dns_record" "bad" {
+  domain  = "trout.quest"
+  name    = "www."
+  type    = "A"
+  content = "1.2.3.4"
+}`,
+			expect: regexp.MustCompile(`Record name is not in canonical form`),
+		},
 	} {
 		t.Run(name, func(t *testing.T) {
 			resource.Test(t, resource.TestCase{
@@ -185,6 +215,38 @@ func TestAccDNSRecordImportRejectsBareID(t *testing.T) {
 				ImportState:   true,
 				ImportStateId: "123456",
 				ExpectError:   regexp.MustCompile(`Invalid import identifier`),
+			},
+		},
+	})
+}
+
+// TestAccDNSRecordUnsettingNameReplaces covers dropping `name` from the
+// configuration: the record moves to the apex, which the schema documents as
+// a replacement.
+func TestAccDNSRecordUnsettingNameReplaces(t *testing.T) {
+	fake, url := newFakeAPI(t)
+	fake.seedDomain("trout.quest", "curitiba.ns.porkbun.com", "fortaleza.ns.porkbun.com")
+
+	apex := providerConfig(url) + `
+resource "porkbun_dns_record" "test" {
+  domain  = "trout.quest"
+  type    = "A"
+  content = "1.2.3.4"
+}
+`
+
+	resource.Test(t, resource.TestCase{
+		PreCheck:                 func() { testAccPreCheck(t) },
+		ProtoV6ProviderFactories: testAccProtoV6ProviderFactories,
+		Steps: []resource.TestStep{
+			{Config: dnsRecordConfig(url, "1.2.3.4", 600)},
+			{
+				Config: apex,
+				ConfigPlanChecks: resource.ConfigPlanChecks{
+					PreApply: []plancheck.PlanCheck{
+						plancheck.ExpectResourceAction("porkbun_dns_record.test", plancheck.ResourceActionDestroyBeforeCreate),
+					},
+				},
 			},
 		},
 	})

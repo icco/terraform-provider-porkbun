@@ -11,7 +11,7 @@ import (
 // RecordTypes is the set of DNS record types Porkbun accepts, taken from the
 // published OpenAPI enum.
 var RecordTypes = []string{
-	"A", "AAAA", "MX", "CNAME", "ALIAS", "TXT", "NS", "SRV", "TLSA", "CAA", "SSHFP", "HTTPS", "SVCB",
+	"A", "AAAA", "MX", "CNAME", "ALIAS", "TXT", "NS", "SRV", "TLSA", "CAA", "SSHFP", "HTTPS", "SVCB", "DS", "SMIMEA", "OPENPGPKEY",
 }
 
 // Record is a DNS record as Porkbun returns it from /dns/retrieve. Writes
