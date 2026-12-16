@@ -2,7 +2,7 @@ module github.com/icco/terraform-provider-porkbun
 
 go 1.26.0
 
-toolchain go1.27.1
+toolchain go1.27.5
 
 require (
 	github.com/hashicorp/go-retryablehttp v0.7.8
